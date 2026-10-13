@@ -2,7 +2,7 @@
 """Move Drive-doc stub markdown files from the cloud-routine queue into the vault.
 
 Reads files from Apps/obsidian-sync/stubs/ on Drive Desktop sync, writes them to
-~/Vaults/HD's Vault/03 Inbox/Drive/, and then moves the source stub into
+~/Documents/HD's Vault/03 Inbox/Drive/, and then moves the source stub into
 Apps/obsidian-sync/processed/ so it isn't re-drained next tick.
 
 The cloud routine is responsible for not writing duplicates (it dedupes against
@@ -16,13 +16,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
+VAULT = Path.home() / "Documents" / "HD's Vault"
 INBOX_DRIVE = VAULT / "03 Inbox" / "Drive"
 DRIVE_BASE = (
     Path.home()
     / "Library"
     / "CloudStorage"
-    / "GoogleDrive-__DRIVE_ACCOUNT__"
+    / "GoogleDrive-hkim@healthverity.com"
     / "My Drive"
     / "Apps"
     / "obsidian-sync"

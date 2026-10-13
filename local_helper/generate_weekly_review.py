@@ -24,8 +24,8 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
-MEETINGS_DIR = VAULT / "02 Meetings" / "Granola"
+VAULT = Path.home() / "Documents" / "HD's Vault"
+MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 DAILY_DIR = VAULT / "01 Daily"
 WEEKLY_DIR = DAILY_DIR / "Weekly"
 
@@ -154,17 +154,13 @@ def main() -> int:
         log(f"skip: {out_path.name} already exists")
         return 0
 
-    if not MEETINGS_DIR.exists():
-        log(f"skip: {MEETINGS_DIR} does not exist")
-        return 0
-
     today = date.today()
     week_start = today - timedelta(days=today.weekday())  # Monday of this week
     week_end = week_start + timedelta(days=6)
 
     # Collect this week's meetings
     week_meetings: list[tuple[date, Path, dict, str]] = []
-    for path in MEETINGS_DIR.glob("*.md"):
+    for path in sorted(f for d in MEETING_DIRS if d.exists() for f in d.glob("*.md")):
         d = meeting_date_from_filename(path.stem)
         if d is None or not (week_start <= d <= week_end):
             continue

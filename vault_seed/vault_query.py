@@ -24,7 +24,7 @@ Subcommands (all print markdown to stdout, sized for a model to synthesize from)
   today
       Meetings in today's daily note (Calendar section) with a brief for each.
 
-Vault: ~/Vaults/HD's Vault
+Vault: ~/Documents/HD's Vault
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
+VAULT = Path.home() / "Documents" / "HD's Vault"
 FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 
 

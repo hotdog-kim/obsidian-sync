@@ -19,8 +19,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
-DRIVE = Path.home() / "Library/CloudStorage/GoogleDrive-__DRIVE_ACCOUNT__/My Drive"
+VAULT = Path.home() / "Documents" / "HD's Vault"
+DRIVE = Path.home() / "Library/CloudStorage/GoogleDrive-hkim@healthverity.com/My Drive"
 HOTDOG = DRIVE / "Hotdog EA"
 THINGS_STATE = DRIVE / "Apps/things-sync/state.json"
 ROSTER = Path.home() / "Codes/hotdog-ea/scripts/roster/direct_reports.json"

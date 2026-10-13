@@ -5,7 +5,7 @@ and auto-create Person stubs in `04 People/`.
 What it does for each .md file in `02 Meetings/Granola/`:
   1. Parses YAML frontmatter.
   2. For each email in `attendees:`, skips HD's own emails, then derives a display
-     name (e.g. `priya.nair@__EMAIL_DOMAIN__` → "Priya Nair").
+     name (e.g. `priya.nair@healthverity.com` → "Priya Nair").
   3. Creates `04 People/<Name>.md` from the Person template if it doesn't exist.
   4. Rewrites the meeting's frontmatter to add a `linked_people:` list of wikilinks.
      This is what Obsidian's backlinks panel uses to surface meetings on Person pages.
@@ -23,15 +23,17 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
-MEETINGS_DIR = VAULT / "02 Meetings" / "Granola"
+VAULT = Path.home() / "Documents" / "HD's Vault"
+MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 PEOPLE_DIR = VAULT / "04 People"
 PERSON_TEMPLATE = VAULT / "00 System" / "Templates" / "Person.md"
 
 SELF_EMAILS = {
-    "__USER_EMAIL__",
+    "hkim@healthverity.com",
     "call911hotdog@gmail.com",
 }
+# Zoom notes list attendees by display name rather than email.
+SELF_NAMES = {"hd kim", "hd"}
 # Never create Person stubs for these senders (scheduling bots, no-reply, calendar resources).
 SKIP_EMAIL_PATTERNS = ("greenhouse.io", "calendly", "noreply", "no-reply", "notifications@", "resource.calendar", "schedule@", "scheduling@")
 
@@ -50,7 +52,7 @@ def log(msg: str) -> None:
 
 def email_to_name(email: str) -> str | None:
     """Convert email local-part to a display name.
-    `priya.nair@__EMAIL_DOMAIN__` → "Priya Nair"
+    `priya.nair@healthverity.com` → "Priya Nair"
     `johndoe@gmail.com` → "Johndoe" (no separator)
     Returns None if the email is unusable.
     """
@@ -180,14 +182,21 @@ def process_meeting(path: Path) -> tuple[int, int]:
     linked = []
     stubs_made = 0
     for email in attendees:
-        if any(pat in email.lower() for pat in SKIP_EMAIL_PATTERNS):
-            continue
-        email = email.strip().lower()
-        if not email or email in SELF_EMAILS:
-            continue
-        name = email_to_name(email)
-        if not name:
-            continue
+        if "@" not in email:
+            # Display name (Zoom): drop pronoun/role parentheticals like "(she/her)".
+            name = re.sub(r"\s*\(.*?\)", "", email).strip()
+            if not name or name.lower() in SELF_NAMES:
+                continue
+            email = ""
+        else:
+            if any(pat in email.lower() for pat in SKIP_EMAIL_PATTERNS):
+                continue
+            email = email.strip().lower()
+            if not email or email in SELF_EMAILS:
+                continue
+            name = email_to_name(email)
+            if not name:
+                continue
         if ensure_person_stub(name, email):
             stubs_made += 1
         wikilink = f"[[{name}]]"
@@ -210,13 +219,9 @@ def process_meeting(path: Path) -> tuple[int, int]:
 
 
 def main() -> int:
-    if not MEETINGS_DIR.exists():
-        log(f"skip: {MEETINGS_DIR} does not exist")
-        return 0
-
-    files = sorted(MEETINGS_DIR.glob("*.md"))
+    files = sorted(f for d in MEETING_DIRS if d.exists() for f in d.glob("*.md"))
     if not files:
-        log("skip: no Granola meeting files")
+        log("skip: no meeting files")
         return 0
 
     total_links = 0

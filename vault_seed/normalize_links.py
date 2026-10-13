@@ -13,7 +13,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
+VAULT = Path.home() / "Documents" / "HD's Vault"
 LINK_RE = re.compile(r"\[\[([^\]|#]+)(#[^\]|]*)?(\|[^\]]*)?\]\]")
 
 # alias → canonical file stem (only applied when the canonical file exists)

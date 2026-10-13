@@ -9,7 +9,7 @@ Reads JSON enrichment data on stdin (or a path arg), one entry per name:
         "team": "Data Product",
         "location": "US",
         "manager_name": "HD Kim",
-        "manager_email": "__USER_EMAIL__",
+        "manager_email": "hkim@healthverity.com",
         "start_date": "2024-09-04",
         "slack_url": "https://example.slack.com/team/__SLACK_USER_ID_ALT__",
         "type": "FULL_TIME"
@@ -30,7 +30,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
+VAULT = Path.home() / "Documents" / "HD's Vault"
 PEOPLE_DIR = VAULT / "04 People"
 
 LOG_DIR = Path.home() / "Library" / "Logs" / "obsidian-sync"

@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-DEFAULT_VAULT = Path.home() / "Vaults" / "HD's Vault"
+DEFAULT_VAULT = Path.home() / "Documents" / "HD's Vault"
 
 FOLDERS = [
     "00 System/Templates",
@@ -858,7 +858,7 @@ This vault is your second brain for work and personal life. Tasks live in **Thin
 
 ## Automation
 
-- **Local helper** `com.hdkim.obsidian-sync` (launchd, every 4h): daily note, people/project linking, Drive-stub drain, weekly review, nightly reMarkable sync. Source: `~/Codes/claude_code/obsidian_sync/local_helper/`. Logs: `~/Library/Logs/obsidian-sync/`.
+- **Local helper** `com.hdkim.obsidian-sync` (launchd, every 4h): daily note, people/project linking, Drive-stub drain, weekly review, nightly reMarkable sync. Source: `~/Codes/obsidian-sync/local_helper/`. Logs: `~/Library/Logs/obsidian-sync/`.
 - **Cloud routine** "Obsidian Ingestion" (every 3h): scans tracked Slack channels for Drive links and writes stubs to Drive `Apps/obsidian-sync/stubs/`.
 - **Claude Code skills:** `/obsidian-sync` (force refresh), `/drive-save` (pull a doc), `/enrich-people` (Glean org data).
 - **Vault location must stay outside `~/Documents`** (macOS blocks launchd jobs there).

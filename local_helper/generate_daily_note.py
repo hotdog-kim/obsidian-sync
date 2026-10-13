@@ -20,10 +20,10 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
+VAULT = Path.home() / "Documents" / "HD's Vault"
 DAILY_DIR = VAULT / "01 Daily"
 TEMPLATE_PATH = VAULT / "00 System" / "Templates" / "Daily Note.md"
-GRANOLA_DIR = VAULT / "02 Meetings" / "Granola"
+MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 SCRIPT_DIR = Path(__file__).resolve().parent
 LOG_DIR = Path.home() / "Library" / "Logs" / "obsidian-sync"
 LOG_FILE = LOG_DIR / "daily.log"
@@ -124,9 +124,7 @@ def _normalize_for_match(s: str) -> str:
 def find_granola_match(event_title: str, date_str: str) -> Path | None:
     """Fuzzy-match a calendar event title to a Granola file for the same date.
     Returns the Path of the best match if its score >= GRANOLA_MATCH_THRESHOLD."""
-    if not GRANOLA_DIR.exists():
-        return None
-    candidates = list(GRANOLA_DIR.glob(f"{date_str} — *.md"))
+    candidates = [c for d in MEETING_DIRS if d.exists() for c in d.glob(f"{date_str} — *.md")]
     if not candidates:
         return None
 

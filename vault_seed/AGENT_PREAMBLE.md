@@ -1,9 +1,9 @@
 # Shared brief for Obsidian backfill agents
 
-You are backfilling the owner's Obsidian vault. The owner (email __USER_EMAIL__, Slack user __SLACK_USER_ID__, display name "HD"). Backfill window: **2026-03-12 through 2026-09-12**. Today is 2026-09-12.
+You are backfilling the owner's Obsidian vault. The owner (email hkim@healthverity.com, Slack user __SLACK_USER_ID__, display name "HD"). Backfill window: **2026-03-12 through 2026-09-12**. Today is 2026-09-12.
 
 ## Vault
-- Path: `/Users/hd.kim/Vaults/HD's Vault/` (note the apostrophe; quote paths).
+- Path: `/Users/hdkim/Documents/HD's Vault/` (note the apostrophe; quote paths).
 - Templates live in `00 System/Templates/`. Read the relevant template once and follow its frontmatter + section structure. Read `00 System/How this vault works.md` once for conventions.
 - Write files with the Write tool (or bash heredoc). **Never overwrite a file that already exists** unless your task explicitly says so; append or skip instead.
 - File names: no `/`, `:`, `|`, `?`, `*`, `<`, `>`, `"`, `\`. Trim to 120 chars. Meeting notes: `YYYY-MM-DD — Title.md` (em dash). Digest notes: `2026-MM <Kind> Digest.md`.

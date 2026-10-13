@@ -13,7 +13,7 @@ add `linked_people` / `linked_projects` and create any missing Person/Project st
 
 ---
 
-First read `/private/tmp/.../scratchpad/AGENT_PREAMBLE.md` (or `~/Codes/claude_code/obsidian_sync/vault_seed/AGENT_PREAMBLE.md`) and follow it.
+First read `/private/tmp/.../scratchpad/AGENT_PREAMBLE.md` (or `~/Codes/obsidian-sync/vault_seed/AGENT_PREAMBLE.md`) and follow it.
 
 TASK: Backfill Granola meeting notes for **<START> through <END>** into `02 Meetings/Granola/`.
 

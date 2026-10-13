@@ -27,12 +27,18 @@ if ! /usr/bin/env python3 "$SCRIPT_DIR/generate_daily_note.py" >> "$LOG_FILE" 2>
     log "WARN: daily note generator returned non-zero"
 fi
 
-# 1b) Backfill People links into Granola meeting frontmatter
+# 0) Pull new Zoom meeting notes (My Notes transcripts) into 02 Meetings/Zoom/ — runs
+#    before the linkers so new meetings get people/project links on the same tick.
+if ! "$SCRIPT_DIR/ingest_zoom.sh" >> "$LOG_FILE" 2>&1; then
+    log "WARN: ingest_zoom returned non-zero (see zoom.log)"
+fi
+
+# 1b) Backfill People links into meeting frontmatter
 if ! /usr/bin/env python3 "$SCRIPT_DIR/link_people.py" >> "$LOG_FILE" 2>&1; then
     log "WARN: link_people returned non-zero"
 fi
 
-# 1b2) Auto-detect projects in Granola meetings and link them
+# 1b2) Auto-detect projects in meetings and link them
 if ! /usr/bin/env python3 "$SCRIPT_DIR/link_projects.py" >> "$LOG_FILE" 2>&1; then
     log "WARN: link_projects returned non-zero"
 fi

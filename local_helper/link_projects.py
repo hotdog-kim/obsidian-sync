@@ -16,8 +16,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
-MEETINGS_DIR = VAULT / "02 Meetings" / "Granola"
+VAULT = Path.home() / "Documents" / "HD's Vault"
+MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 PROJECTS_DIR = VAULT / "05 Projects"
 KEYWORDS_FILE = PROJECTS_DIR / "_project_keywords.md"
 PROJECT_TEMPLATE = VAULT / "00 System" / "Templates" / "Project.md"
@@ -200,10 +200,6 @@ def process_meeting(path: Path, project_regexes: dict[str, re.Pattern]) -> tuple
 
 
 def main() -> int:
-    if not MEETINGS_DIR.exists():
-        log(f"skip: {MEETINGS_DIR} does not exist")
-        return 0
-
     projects = parse_keywords()
     if not projects:
         log("skip: no projects defined in keyword config")
@@ -211,7 +207,7 @@ def main() -> int:
 
     project_regexes = {name: build_keyword_regex(kws) for name, kws in projects.items()}
 
-    files = sorted(MEETINGS_DIR.glob("*.md"))
+    files = sorted(f for d in MEETING_DIRS if d.exists() for f in d.glob("*.md"))
     total_links = 0
     total_stubs = 0
     meetings_touched = 0

@@ -19,13 +19,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Vaults" / "HD's Vault"
-GRANOLA_DIR = VAULT / "02 Meetings" / "Granola"
+VAULT = Path.home() / "Documents" / "HD's Vault"
+MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 DRIVE_QUEUE = (
     Path.home()
     / "Library"
     / "CloudStorage"
-    / "GoogleDrive-__DRIVE_ACCOUNT__"
+    / "GoogleDrive-hkim@healthverity.com"
     / "My Drive"
     / "Apps"
     / "obsidian-sync"
@@ -83,10 +83,6 @@ def scan_file(path: Path) -> list[dict]:
 
 
 def main() -> int:
-    if not GRANOLA_DIR.exists():
-        log(f"skip: {GRANOLA_DIR} does not exist")
-        return 0
-
     if not DRIVE_QUEUE.exists():
         log(f"ERROR: Drive queue folder does not exist at {DRIVE_QUEUE}.")
         log("       Is Google Drive Desktop running? Has Apps/obsidian-sync/ synced down?")
@@ -95,7 +91,7 @@ def main() -> int:
     # Collect from Granola meetings (and we can extend to other folders later)
     found: dict[str, dict] = {}  # file_id → entry with sources list
 
-    files = sorted(GRANOLA_DIR.glob("*.md"))
+    files = sorted(f for d in MEETING_DIRS if d.exists() for f in d.glob("*.md"))
     for f in files:
         for hit in scan_file(f):
             fid = hit["file_id"]
@@ -107,7 +103,7 @@ def main() -> int:
                     "sources": [],
                 }
             found[fid]["sources"].append({
-                "kind": "granola",
+                "kind": f.parent.name.lower(),
                 "file": hit["source_file"],
             })
 
@@ -116,12 +112,12 @@ def main() -> int:
         "urls": list(found.values()),
     }
 
-    # Write to a tmp file then rename — avoid the cloud routine reading a half-written manifest
-    tmp = MANIFEST.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(manifest, indent=2))
-    os.replace(tmp, MANIFEST)
+    # Write directly, never tmp+rename — Drive's FileProvider rejects the rename with
+    # "Operation not permitted". touch() so Drive picks up a fresh mtime.
+    MANIFEST.write_text(json.dumps(manifest, indent=2))
+    MANIFEST.touch()
 
-    log(f"wrote {len(found)} unique Drive URLs from {len(files)} Granola files → {MANIFEST.name}")
+    log(f"wrote {len(found)} unique Drive URLs from {len(files)} meeting files → {MANIFEST.name}")
     return 0
 
 

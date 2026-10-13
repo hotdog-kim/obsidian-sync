@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sync reMarkable cloud documents to ~/Vaults/HD's Vault/10 reMarkable/.
+# Sync reMarkable cloud documents to ~/Documents/HD's Vault/10 reMarkable/.
 #
 # Strategy:
 #   1. `rmapi geta` first — gives an annotated PDF for PDFs/EPUBs we uploaded
@@ -15,7 +15,7 @@
 
 set -uo pipefail
 
-VAULT_DIR="$HOME/Vaults/HD's Vault/10 reMarkable"
+VAULT_DIR="$HOME/Documents/HD's Vault/10 reMarkable"
 RMAPI="$HOME/Library/Application Support/obsidian-sync/bin/rmapi"
 STATE_DIR="$HOME/Library/Application Support/obsidian-sync/state"
 LOG_DIR="$HOME/Library/Logs/obsidian-sync"
