@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Scan vault for Google Drive URLs and write them to the cloud-routine queue.
+"""Scan meeting notes for Google Drive URLs and write a local manifest.
 
-Walks the Granola meeting folder (and a few other vault locations) for Drive URLs,
-dedupes by Drive file_id, and writes a JSON manifest to the Drive Desktop sync mount
-at Apps/obsidian-sync/granola_drive_urls.json. The cloud routine picks this up, fetches
-metadata via the Drive MCP, and writes stub markdown files back to stubs/ for the
-local drain step to pull into the vault.
+Walks 02 Meetings/{Granola,Zoom}/ for Drive URLs, dedupes by Drive file_id, and writes
+~/Library/Application Support/obsidian-sync/state/meeting_drive_urls.json. The
+ingest_drive_docs.sh step reads it and writes a doc note for each file not yet in
+03 Inbox/Drive/ (dedup by `drive_id:` frontmatter).
 
-Idempotent — writes the full current set every tick. The cloud routine dedupes
-against its own processed_drive_ids list.
+(Previously this went to a Drive folder for a cloud routine; on the HealthVerity machine the
+doc ingest runs locally, so nothing is written to Google Drive.)
+
+Idempotent — writes the full current set every tick.
 """
 from __future__ import annotations
 
@@ -21,16 +22,8 @@ from pathlib import Path
 
 VAULT = Path.home() / "Documents" / "HD's Vault"
 MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
-DRIVE_QUEUE = (
-    Path.home()
-    / "Library"
-    / "CloudStorage"
-    / "GoogleDrive-hkim@healthverity.com"
-    / "My Drive"
-    / "Apps"
-    / "obsidian-sync"
-)
-MANIFEST = DRIVE_QUEUE / "granola_drive_urls.json"
+STATE_DIR = Path.home() / "Library" / "Application Support" / "obsidian-sync" / "state"
+MANIFEST = STATE_DIR / "meeting_drive_urls.json"
 
 LOG_DIR = Path.home() / "Library" / "Logs" / "obsidian-sync"
 LOG_FILE = LOG_DIR / "extract_drive_urls.log"
@@ -83,10 +76,7 @@ def scan_file(path: Path) -> list[dict]:
 
 
 def main() -> int:
-    if not DRIVE_QUEUE.exists():
-        log(f"ERROR: Drive queue folder does not exist at {DRIVE_QUEUE}.")
-        log("       Is Google Drive Desktop running? Has Apps/obsidian-sync/ synced down?")
-        return 1
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
 
     # Collect from Granola meetings (and we can extend to other folders later)
     found: dict[str, dict] = {}  # file_id → entry with sources list
@@ -112,10 +102,7 @@ def main() -> int:
         "urls": list(found.values()),
     }
 
-    # Write directly, never tmp+rename — Drive's FileProvider rejects the rename with
-    # "Operation not permitted". touch() so Drive picks up a fresh mtime.
     MANIFEST.write_text(json.dumps(manifest, indent=2))
-    MANIFEST.touch()
 
     log(f"wrote {len(found)} unique Drive URLs from {len(files)} meeting files → {MANIFEST.name}")
     return 0

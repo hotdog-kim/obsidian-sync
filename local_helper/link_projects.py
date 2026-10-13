@@ -185,10 +185,14 @@ def process_meeting(path: Path, project_regexes: dict[str, re.Pattern]) -> tuple
             if ensure_project_stub(canonical):
                 stubs_made += 1
 
+    existing = fields.get("linked_projects")
     if not linked:
+        # Keywords changed and nothing matches any more: drop the stale links.
+        if existing:
+            del fields["linked_projects"]
+            path.write_text(f"---\n{render_frontmatter(fields)}\n---\n{body}")
         return [], stubs_made
 
-    existing = fields.get("linked_projects")
     if isinstance(existing, list) and set(existing) == set(linked):
         return linked, stubs_made
 

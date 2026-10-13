@@ -43,14 +43,15 @@ if ! /usr/bin/env python3 "$SCRIPT_DIR/link_projects.py" >> "$LOG_FILE" 2>&1; th
     log "WARN: link_projects returned non-zero"
 fi
 
-# 1c) Extract Drive URLs from vault → push manifest to cloud routine
+# 1c) Collect Drive URLs from meeting notes → local manifest for the doc ingest
 if ! /usr/bin/env python3 "$SCRIPT_DIR/extract_drive_urls.py" >> "$LOG_FILE" 2>&1; then
     log "WARN: extract_drive_urls returned non-zero"
 fi
 
-# 1d) Drain Drive doc stubs from cloud routine → vault Inbox/Drive
-if ! /usr/bin/env python3 "$SCRIPT_DIR/drain_drive_stubs.py" >> "$LOG_FILE" 2>&1; then
-    log "WARN: drain_drive_stubs returned non-zero"
+# 1d) Drive docs shared in Slack / linked from meetings → 03 Inbox/Drive/ (headless claude).
+#     Replaces the old cloud routine + Drive stubs/ + drain_drive_stubs.py.
+if ! "$SCRIPT_DIR/ingest_drive_docs.sh" >> "$LOG_FILE" 2>&1; then
+    log "WARN: ingest_drive_docs returned non-zero (see drive_docs.log)"
 fi
 
 # 1e) Friday-afternoon-onward: generate weekly review (idempotent)
