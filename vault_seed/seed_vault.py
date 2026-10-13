@@ -71,8 +71,8 @@ tags: [daily]
 ## Calendar
 <!-- Auto-filled by daily-note-generator each morning. Edit freely. -->
 
-## Tasks from Things
-<!-- Auto-filled with today's open Things items. Check off in Things, not here. -->
+## Tasks from TickTick
+<!-- Auto-filled with today's open TickTick tasks. Check off in TickTick, not here. -->
 
 ## Focus
 - #1 thing today:

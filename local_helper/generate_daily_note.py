@@ -2,11 +2,11 @@
 """Generate today's daily note in the Obsidian vault.
 
 - Idempotent: if today's note exists, exits without modifying.
-- Pulls today's open Things items via JXA (read_things_today.js).
+- Pulls today's open TickTick tasks via TickTick's AppleScript `today tasks` command.
 - Pulls today's Calendar.app events via AppleScript (read_calendar_today.applescript).
 - Renders from template at 00 System/Templates/Daily Note.md with sections filled in.
 
-Failure modes degrade gracefully — missing calendar or Things data is logged and
+Failure modes degrade gracefully — missing calendar or TickTick data is logged and
 the corresponding section is left empty with a hint.
 """
 from __future__ import annotations
@@ -41,22 +41,42 @@ def log(msg: str) -> None:
         f.write(line + "\n")
 
 
-def read_things_today() -> list[dict]:
-    script = SCRIPT_DIR / "read_things_today.js"
+def _ticktick(command: str) -> list:
+    """Run a TickTick AppleScript command that returns a JSON array."""
+    result = subprocess.run(
+        ["osascript", "-e", f'tell application "TickTick" to {command}'],
+        capture_output=True, text=True, timeout=30, check=True,
+    )
+    return json.loads(result.stdout or "[]")
+
+
+def read_tasks_today() -> list[dict]:
+    """Today's open TickTick tasks (TickTick's own Today view: due today or overdue)."""
     try:
-        result = subprocess.run(
-            ["osascript", "-l", "JavaScript", str(script)],
-            capture_output=True, text=True, timeout=20, check=True,
-        )
-        data = json.loads(result.stdout)
-        return data.get("items", [])
+        tasks = _ticktick("today tasks")
+        projects = {p["id"]: p["name"] for p in _ticktick("projects")}
     except subprocess.TimeoutExpired:
-        log("WARN: Things read timed out")
+        log("WARN: TickTick read timed out")
+        return []
     except subprocess.CalledProcessError as e:
-        log(f"WARN: Things read failed: {e.stderr.strip()}")
+        log(f"WARN: TickTick read failed: {e.stderr.strip()}")
+        return []
     except json.JSONDecodeError as e:
-        log(f"WARN: Things JSON parse failed: {e}")
-    return []
+        log(f"WARN: TickTick JSON parse failed: {e}")
+        return []
+    items = []
+    for task in tasks:
+        if task.get("status", 0) != 0:
+            continue
+        project = projects.get(task.get("projectId", ""), "")
+        items.append({
+            "id": task["id"],
+            "name": task.get("title", "").strip(),
+            "project": "" if project == "Inbox" else project,
+            "project_id": task.get("projectId", ""),
+            "tags": ", ".join(task.get("tags") or []),
+        })
+    return items
 
 
 def read_calendar_today() -> list[dict]:
@@ -106,21 +126,17 @@ def parse_calendar_lines(text: str) -> list[dict]:
     return events
 
 
-def format_things(items: list[dict]) -> str:
+def format_tasks(items: list[dict]) -> str:
     if not items:
-        return "*(no open Things items for today)*"
+        return "*(no TickTick tasks due today)*"
     lines = []
     for it in items:
-        name = it["name"]
-        project = it.get("project") or it.get("area")
-        tags = it.get("tags") or ""
-        # Build Things deep link
-        link = f"things:///show?id={it['id']}"
-        parts = [f"- [ ] [{name}]({link})"]
-        if project:
-            parts.append(f"— [[{project}]]")
-        if tags:
-            parts.append(f" #{tags.replace(', ', ' #')}")
+        link = f"https://ticktick.com/webapp/#p/{it['project_id']}/tasks/{it['id']}"
+        parts = [f"- [ ] [{it['name']}]({link})"]
+        if it.get("project"):
+            parts.append(f"— [[{it['project']}]]")
+        if it.get("tags"):
+            parts.append(f" #{it['tags'].replace(', ', ' #')}")
         lines.append(" ".join(parts))
     return "\n".join(lines)
 
@@ -175,7 +191,7 @@ def format_calendar(events: list[dict], date_str: str) -> str:
     return "\n".join(lines)
 
 
-def render_template(date_str: str, calendar_md: str, things_md: str) -> str:
+def render_template(date_str: str, calendar_md: str, tasks_md: str) -> str:
     if not TEMPLATE_PATH.exists():
         log(f"ERROR: template not found at {TEMPLATE_PATH}")
         sys.exit(1)
@@ -183,17 +199,19 @@ def render_template(date_str: str, calendar_md: str, things_md: str) -> str:
     # Obsidian's {{date}} placeholder
     tmpl = tmpl.replace("{{date}}", date_str)
 
-    # Inject calendar + things into the auto-fill sections.
-    # The template has "## Calendar" and "## Tasks from Things" headings followed by
+    # Inject calendar + tasks into the auto-fill sections.
+    # The template has "## Calendar" and "## Tasks from TickTick" headings followed by
     # an HTML comment placeholder. We replace each comment with the rendered content.
     tmpl = tmpl.replace(
         "<!-- Auto-filled by daily-note-generator each morning. Edit freely. -->",
         calendar_md,
     )
-    tmpl = tmpl.replace(
+    # Older templates still carry the Things placeholder; fill either.
+    for placeholder in (
+        "<!-- Auto-filled with today's open TickTick tasks. Check off in TickTick, not here. -->",
         "<!-- Auto-filled with today's open Things items. Check off in Things, not here. -->",
-        things_md,
-    )
+    ):
+        tmpl = tmpl.replace(placeholder, tasks_md)
     return tmpl
 
 
@@ -207,14 +225,14 @@ def main() -> int:
         return 0
 
     log(f"generating: {note_path.name}")
-    things_items = read_things_today()
+    task_items = read_tasks_today()
     cal_events = read_calendar_today()
-    log(f"  things: {len(things_items)} open, calendar: {len(cal_events)} events")
+    log(f"  ticktick: {len(task_items)} due, calendar: {len(cal_events)} events")
 
     content = render_template(
         date_str=date_str,
         calendar_md=format_calendar(cal_events, date_str),
-        things_md=format_things(things_items),
+        tasks_md=format_tasks(task_items),
     )
     note_path.write_text(content)
     log(f"  wrote: {note_path}")
