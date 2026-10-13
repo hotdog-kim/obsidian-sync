@@ -2,12 +2,9 @@
 """Scan meeting notes for Google Drive URLs and write a local manifest.
 
 Walks 02 Meetings/{Granola,Zoom}/ for Drive URLs, dedupes by Drive file_id, and writes
-~/Library/Application Support/obsidian-sync/state/meeting_drive_urls.json. The
-ingest_drive_docs.sh step reads it and writes a doc note for each file not yet in
-03 Inbox/Drive/ (dedup by `drive_id:` frontmatter).
-
-(Previously this went to a Drive folder for a cloud routine; on the HealthVerity machine the
-doc ingest runs locally, so nothing is written to Google Drive.)
+Apps/obsidian-sync/meeting_drive_urls.json on Google Drive (via the Drive Desktop mount).
+The "Obsidian Ingestion" cloud routine downloads it, writes a stub for each file not yet
+handled into Apps/obsidian-sync/stubs/, and drain_drive_stubs.py pulls those into the vault.
 
 Idempotent — writes the full current set every tick.
 """
@@ -22,8 +19,16 @@ from pathlib import Path
 
 VAULT = Path.home() / "Documents" / "HD's Vault"
 MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
-STATE_DIR = Path.home() / "Library" / "Application Support" / "obsidian-sync" / "state"
-MANIFEST = STATE_DIR / "meeting_drive_urls.json"
+DRIVE_QUEUE = (
+    Path.home()
+    / "Library"
+    / "CloudStorage"
+    / "GoogleDrive-hkim@healthverity.com"
+    / "My Drive"
+    / "Apps"
+    / "obsidian-sync"
+)
+MANIFEST = DRIVE_QUEUE / "meeting_drive_urls.json"
 
 LOG_DIR = Path.home() / "Library" / "Logs" / "obsidian-sync"
 LOG_FILE = LOG_DIR / "extract_drive_urls.log"
@@ -76,7 +81,14 @@ def scan_file(path: Path) -> list[dict]:
 
 
 def main() -> int:
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        queue_ok = DRIVE_QUEUE.is_dir()
+    except OSError:
+        queue_ok = False
+    if not queue_ok:
+        log(f"ERROR: Drive queue folder not reachable at {DRIVE_QUEUE}.")
+        log("       Is Google Drive Desktop running? Has Apps/obsidian-sync/ synced down?")
+        return 1
 
     # Collect from Granola meetings (and we can extend to other folders later)
     found: dict[str, dict] = {}  # file_id → entry with sources list
@@ -102,7 +114,10 @@ def main() -> int:
         "urls": list(found.values()),
     }
 
+    # Write directly, never tmp+rename — Drive's FileProvider rejects the rename with
+    # "Operation not permitted". touch() so Drive picks up a fresh mtime.
     MANIFEST.write_text(json.dumps(manifest, indent=2))
+    MANIFEST.touch()
 
     log(f"wrote {len(found)} unique Drive URLs from {len(files)} meeting files → {MANIFEST.name}")
     return 0

@@ -25,6 +25,7 @@ DAILY_DIR = VAULT / "01 Daily"
 TEMPLATE_PATH = VAULT / "00 System" / "Templates" / "Daily Note.md"
 MEETING_DIRS = [VAULT / "02 Meetings" / "Granola", VAULT / "02 Meetings" / "Zoom"]
 SCRIPT_DIR = Path(__file__).resolve().parent
+STATE_DIR = Path.home() / "Library" / "Application Support" / "obsidian-sync" / "state"
 LOG_DIR = Path.home() / "Library" / "Logs" / "obsidian-sync"
 LOG_FILE = LOG_DIR / "daily.log"
 
@@ -59,6 +60,12 @@ def read_things_today() -> list[dict]:
 
 
 def read_calendar_today() -> list[dict]:
+    # Preferred: today's Google Calendar events fetched by fetch_calendar.sh (claude.ai
+    # Google Calendar connector). Fallback: Calendar.app via AppleScript.
+    tsv = STATE_DIR / f"calendar_{datetime.now().strftime('%Y-%m-%d')}.tsv"
+    if tsv.exists():
+        return parse_calendar_lines(tsv.read_text())
+
     script = SCRIPT_DIR / "read_calendar_today.applescript"
     try:
         result = subprocess.run(
@@ -71,11 +78,15 @@ def read_calendar_today() -> list[dict]:
     except subprocess.CalledProcessError as e:
         log(f"WARN: Calendar read failed: {e.stderr.strip()}")
         return []
+    return parse_calendar_lines(result.stdout)
 
+
+def parse_calendar_lines(text: str) -> list[dict]:
+    """Parse `time<TAB>calendar<TAB>title[<TAB>location]` lines; `#` lines are comments."""
     events = []
     seen = set()
-    for line in result.stdout.splitlines():
-        if not line.strip():
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
             continue
         parts = line.split("\t")
         if len(parts) < 3:

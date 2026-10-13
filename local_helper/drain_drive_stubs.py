@@ -48,7 +48,7 @@ def safe_filename(title: str, fallback: str) -> str:
     if not cleaned:
         return fallback
     # Strip characters that don't play well in filenames
-    cleaned = "".join(c if c not in '/\\:*?"<>|' else "_" for c in cleaned)
+    cleaned = "".join(c if c not in '/\\:*?"<>|#^[]' else "_" for c in cleaned)
     # Trim absurdly long titles
     if len(cleaned) > 120:
         cleaned = cleaned[:120].rstrip()
@@ -111,6 +111,14 @@ def main() -> int:
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     INBOX_DRIVE.mkdir(parents=True, exist_ok=True)
 
+    # Drive IDs already in the vault — a stub for one of these is just moved to processed/.
+    # Guards against duplicates when a previous tick wrote the note but failed the move.
+    in_vault = set()
+    for f in INBOX_DRIVE.glob("*.md"):
+        m = re.search(r"^drive_id:\s*(\S+)", f.read_text(errors="ignore"), re.MULTILINE)
+        if m:
+            in_vault.add(m.group(1))
+
     stubs = sorted(STUBS_DIR.glob("*.md"))
     if not stubs:
         log("no new stubs to drain")
@@ -125,6 +133,15 @@ def main() -> int:
             # Common when Drive Desktop hasn't synced the content yet (EDEADLK)
             log(f"  WARN: cannot read {stub.name} yet (Drive may still be syncing): {e}")
             skipped += 1
+            continue
+
+        m = re.search(r"^drive_id:\s*(\S+)", text, re.MULTILINE)
+        if (m.group(1) if m else stub.stem) in in_vault:
+            try:
+                shutil.move(str(stub), str(PROCESSED_DIR / stub.name))
+            except OSError:
+                pass
+            log(f"  already in vault: {stub.name}")
             continue
 
         title = extract_title(text) or stub.stem

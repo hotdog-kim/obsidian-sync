@@ -22,6 +22,11 @@ log() { echo "[$(ts)] $*" >> "$LOG_FILE"; }
 
 log "tick"
 
+# 0b) Today's Google Calendar events for the daily note (once per day, before it is written)
+if ! "$SCRIPT_DIR/fetch_calendar.sh" >> "$LOG_FILE" 2>&1; then
+    log "WARN: fetch_calendar returned non-zero (see calendar.log)"
+fi
+
 # 1) Daily note
 if ! /usr/bin/env python3 "$SCRIPT_DIR/generate_daily_note.py" >> "$LOG_FILE" 2>&1; then
     log "WARN: daily note generator returned non-zero"
@@ -43,15 +48,15 @@ if ! /usr/bin/env python3 "$SCRIPT_DIR/link_projects.py" >> "$LOG_FILE" 2>&1; th
     log "WARN: link_projects returned non-zero"
 fi
 
-# 1c) Collect Drive URLs from meeting notes → local manifest for the doc ingest
+# 1c) Drive URLs from meeting notes → Apps/obsidian-sync/meeting_drive_urls.json on Drive,
+#     read by the "Obsidian Ingestion" cloud routine
 if ! /usr/bin/env python3 "$SCRIPT_DIR/extract_drive_urls.py" >> "$LOG_FILE" 2>&1; then
     log "WARN: extract_drive_urls returned non-zero"
 fi
 
-# 1d) Drive docs shared in Slack / linked from meetings → 03 Inbox/Drive/ (headless claude).
-#     Replaces the old cloud routine + Drive stubs/ + drain_drive_stubs.py.
-if ! "$SCRIPT_DIR/ingest_drive_docs.sh" >> "$LOG_FILE" 2>&1; then
-    log "WARN: ingest_drive_docs returned non-zero (see drive_docs.log)"
+# 1d) Drain doc stubs the cloud routine wrote to Apps/obsidian-sync/stubs/ → 03 Inbox/Drive/
+if ! /usr/bin/env python3 "$SCRIPT_DIR/drain_drive_stubs.py" >> "$LOG_FILE" 2>&1; then
+    log "WARN: drain_drive_stubs returned non-zero"
 fi
 
 # 1e) Friday-afternoon-onward: generate weekly review (idempotent)

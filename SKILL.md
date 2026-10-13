@@ -1,50 +1,58 @@
 ---
-description: Force an immediate refresh of HD's Obsidian vault (~/Documents/HD's Vault/). A local launchd helper runs every 4 hours and pulls Zoom meeting notes, Drive docs shared in Slack, daily notes, people/project links and the weekly review. Invoke this skill when HD wants to bypass that wait — e.g., right after a Zoom meeting ended or a doc was shared in Slack. Args: none or "local" (run the full pipeline now), "zoom" (meetings only), "docs" (Slack/Drive docs only), "status" (show last-run info without triggering anything).
+description: Force an immediate refresh of HD's Obsidian vault (~/Documents/HD's Vault/). A local launchd helper (every 4h) pulls Zoom meeting notes, Google Calendar into the daily note, people/project links and the weekly review, and drains Drive-doc stubs; a cloud routine "Obsidian Ingestion" (every 3h) finds Drive docs shared in Slack/meetings and writes those stubs to Drive. Invoke when HD wants to bypass the wait — e.g., right after a Zoom meeting or a doc shared in Slack. Args: none/"both" (cloud + local), "local", "cloud", "zoom", "status".
 ---
 
 # /obsidian-sync
 
 Force an on-demand refresh of HD's Obsidian vault pipelines.
 
-## Background — one local pipeline
+## Background — two pipelines
 
-**Local launchd job** `com.hdkim.obsidian-sync` (every 4 hours, plus at login/wake). Each tick runs, in order:
+1. **Local launchd job** `com.hdkim.obsidian-sync` (every 4 hours, plus at login/wake). Each tick runs, in order:
+   1. `ingest_zoom.sh` — headless `claude -p` + "Zoom for Claude" connector → new Zoom My Notes transcripts summarized into `02 Meetings/Zoom/` (≤8 per run, dedup by `zoom_note_id`).
+   2. `fetch_calendar.sh` — once per day, before the daily note: headless `claude -p` (Haiku) + Google Calendar connector → `state/calendar_YYYY-MM-DD.tsv`. (Calendar.app has no Google account on this Mac; it is only the fallback.)
+   3. `generate_daily_note.py`, `link_people.py`, `link_projects.py` (keywords in `05 Projects/_project_keywords.md`).
+   4. `extract_drive_urls.py` — Drive links in meeting notes → `Apps/obsidian-sync/meeting_drive_urls.json` on Drive.
+   5. `drain_drive_stubs.py` — stubs in `Apps/obsidian-sync/stubs/` → `03 Inbox/Drive/`, then moves each stub to `processed/` (skips docs whose `drive_id` is already in the vault).
+   6. `generate_weekly_review.py` (Fri pm–Sun); `sync_remarkable.sh` after 8pm (inactive: rmapi not installed).
+2. **Cloud routine** `Obsidian Ingestion` (trigger ID `trig_01XmfF4ZSqCVLajwGjZcCK5M`, cron `13 */3 * * *` UTC, Sonnet, Slack + Google Drive connectors). Searches Slack (DMs, mentions of HD, HD's channels; last 2 days) and `meeting_drive_urls.json` for Drive files, and writes `<file ID>.md` stubs to `Apps/obsidian-sync/stubs/` (≤15 per run). Dedup: file IDs already in `stubs/`, `processed/` or `skipped/`; unreadable files get a `skipped/<file ID>.txt` marker. Prompt source: `~/Codes/obsidian-sync/cloud_routine/obsidian_ingestion_prompt.md` (edit there, then `RemoteTrigger update`).
 
-1. `ingest_zoom.sh` — headless `claude -p` + the claude.ai "Zoom for Claude" connector → new Zoom My Notes transcripts summarized into `02 Meetings/Zoom/` (≤8 per run, dedup by `zoom_note_id`).
-2. `generate_daily_note.py`, `link_people.py`, `link_projects.py` (keywords in `05 Projects/_project_keywords.md`).
-3. `extract_drive_urls.py` — Drive links in meeting notes → `state/meeting_drive_urls.json`.
-4. `ingest_drive_docs.sh` — headless `claude -p` + Slack and Google Drive connectors → a doc note in `03 Inbox/Drive/` for each Drive file shared in HD's DMs, mentions, channels, or meetings (≤10 per run, dedup by `drive_id`; unreadable IDs remembered in `state/drive_failed_ids.txt`).
-5. `generate_weekly_review.py` (Fri pm–Sun), and `sync_remarkable.sh` after 8pm (inactive: rmapi not installed).
+Drive folder IDs: `Apps/obsidian-sync` 1UYjl8Q4eWKea5Vd6P0YFC969LMQe9zFY · `stubs` 1x9qMX_Z222FOwv4aNJN8EmBGAnNwiSPV · `processed` 1in-yF9FSNhhds5zUN3EXFPif3L-3UydN · `skipped` 1Ihd_1VMNSkGgVs9R7P7nXf1mVrhx9Ar1.
 
-Source: `~/Codes/obsidian-sync/local_helper/` (git repo). Runtime: `~/Library/Application Support/obsidian-sync/`. Logs: `~/Library/Logs/obsidian-sync/` — `sync.log`, `zoom.log`, `drive_docs.log`, `daily.log`, `link_people.log`, `link_projects.log`, `weekly_review.log`.
-
-There is no cloud routine on this machine and nothing is written to Google Drive. Granola is not used: HealthVerity's claude.ai workspace does not offer the Granola connector.
+Source: `~/Codes/obsidian-sync/` (git repo). Runtime: `~/Library/Application Support/obsidian-sync/`. Logs: `~/Library/Logs/obsidian-sync/` — `sync.log`, `zoom.log`, `calendar.log`, `drain_drive_stubs.log`, `daily.log`, `link_people.log`, `link_projects.log`, `weekly_review.log`. Granola is not used: HealthVerity's claude.ai workspace does not offer the Granola connector.
 
 ## How to handle the argument
 
-### `/obsidian-sync` or `/obsidian-sync local`
+### `/obsidian-sync` or `/obsidian-sync both`
 
-1. `launchctl kickstart -k gui/$(id -u)/com.hdkim.obsidian-sync`
-2. Wait until `pgrep -f run_obsidian_sync` returns nothing (the two Claude steps take ~1–3 min each). Use a foreground `until ! pgrep -f run_obsidian_sync; do sleep 5; done` with a 10-minute timeout.
-3. Report from the logs: notes written by `zoom.log` and `drive_docs.log` since the kickstart (the `written:`/`skipped:` lines), plus any `WARN` lines in the tail of `sync.log`.
+1. Trigger the cloud routine: `RemoteTrigger` action `run`, trigger_id `trig_01XmfF4ZSqCVLajwGjZcCK5M` (load with `ToolSearch select:RemoteTrigger`; don't use curl).
+2. Kickstart local: `launchctl kickstart -k gui/$(id -u)/com.hdkim.obsidian-sync`, then wait until `pgrep -f run_obsidian_sync` returns nothing (foreground `until ! pgrep -f run_obsidian_sync; do sleep 5; done`, 10-minute timeout).
+3. The cloud run takes ~1–2 min and its stubs need Drive Desktop to sync down, so they usually land on the *next* local tick. Check the run with `RemoteTrigger list_runs` → `get_run_log`; once it has finished and written stubs, run `/obsidian-sync local` to drain them now.
+4. Report: `written:`/`skipped:` lines from `zoom.log`, `drained:` lines from `drain_drive_stubs.log`, `WARN` lines in the tail of `sync.log`, and the routine link `https://claude.ai/code/routines/trig_01XmfF4ZSqCVLajwGjZcCK5M`.
 
-### `/obsidian-sync zoom` / `/obsidian-sync docs`
+### `/obsidian-sync local` — steps 2 and 4 only (skip the cloud routine).
 
-Run just that step directly: `~/Library/Application\ Support/obsidian-sync/ingest_zoom.sh` or `.../ingest_drive_docs.sh`. For a backfill, pass a start date (`ingest_zoom.sh 2026-10-01`) and repeat until a run writes nothing new. Then run `link_people.py` and `link_projects.py` from the runtime dir so new meetings get links.
+### `/obsidian-sync cloud` — step 1 only; give the routine link and remind HD the stubs arrive on the next local tick (or `/obsidian-sync local` after the run finishes).
+
+### `/obsidian-sync zoom`
+
+Run `~/Library/Application\ Support/obsidian-sync/ingest_zoom.sh` directly. For a backfill pass a start date (`ingest_zoom.sh 2026-10-01`) and repeat until nothing new is written. Then run `link_people.py` and `link_projects.py` from the runtime dir.
 
 ### `/obsidian-sync status`
 
-Don't trigger anything. Report: last `tick` in `sync.log`; last start/done lines of `zoom.log` and `drive_docs.log`; counts of files in `02 Meetings/Zoom/` and `03 Inbox/Drive/`; whether the job is loaded (`launchctl list | grep obsidian-sync`).
+Don't trigger anything. Report: last `tick` in `sync.log`; last start/done of `zoom.log` and `calendar.log`; routine `last_fired_at` / `next_run_at` from `RemoteTrigger get`; number of files waiting in `Apps/obsidian-sync/stubs/` (`ls ~/Library/CloudStorage/GoogleDrive-hkim@healthverity.com/My\ Drive/Apps/obsidian-sync/stubs | wc -l`); counts in `02 Meetings/Zoom/` and `03 Inbox/Drive/`; whether the job is loaded (`launchctl list | grep obsidian-sync`).
 
 ## What not to do
 
-- Don't re-implement the sync logic here — trigger the scripts.
-- Don't reduce the launchd `StartInterval`; this skill is the escape hatch.
-- Don't re-run `install.sh` with `FORCE_REBUILD_APP=1` — rebuilding `obsidian-sync.app` drops its Full Disk Access grant. To ship script changes, re-run plain `install.sh` (it skips the app) or copy files into the runtime dir.
+- Don't re-implement the sync logic here — trigger the scripts and the routine.
+- Don't reduce the launchd `StartInterval` or the routine cadence; this skill is the escape hatch.
+- Don't re-run `install.sh` with `FORCE_REBUILD_APP=1` — rebuilding `obsidian-sync.app` drops its Full Disk Access grant. Plain `install.sh` skips the app.
+- Don't write Drive files via tmp+rename — FileProvider rejects the rename. Write directly, then `touch`.
 
 ## Common failure modes
 
-- **Tick starts but nothing happens / hangs on the first step.** `obsidian-sync.app` lost Full Disk Access (the vault is in ~/Documents, which macOS protects). Re-grant it in System Settings → Privacy & Security → Full Disk Access.
-- **`zoom.log` / `drive_docs.log` show auth errors.** A claude.ai connector needs re-authentication: run `/mcp` and reconnect Zoom for Claude, Slack, or Google Drive.
-- **`claude` not found.** The scripts call `~/.local/bin/claude`; set `CLAUDE_BIN` in the plist if it moved.
-- **Calendar section empty in the daily note.** Calendar.app must be running and subscribed to HD's Google Calendar.
+- **Tick starts but hangs / nothing in logs.** `obsidian-sync.app` lost Full Disk Access (the vault is in ~/Documents). Re-grant in System Settings → Privacy & Security → Full Disk Access.
+- **`Resource deadlock avoided` / "Drive queue folder not reachable".** Google Drive Desktop isn't running or `Apps/obsidian-sync/` hasn't synced. Open Google Drive and retry.
+- **`drain_drive_stubs` says "cannot read … Drive may still be syncing".** Normal right after a routine run; the next tick picks it up.
+- **Auth errors in `zoom.log` / `calendar.log`, or the routine log.** A claude.ai connector needs reconnecting: `/mcp` locally, or https://claude.ai/customize/connectors for the routine.
+- **Routine ran but no stubs.** Normal when no new Drive links appeared — check its report via `get_run_log`.
