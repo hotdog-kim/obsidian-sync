@@ -14,7 +14,7 @@ Produce a short, scannable brief HD can read in two minutes before walking in. R
   - `04 People/<Name>.md`: frontmatter `email, role, team, manager`, plus About / Working with them / Open threads.
   - `05 Projects/<Name>.md` and `05 Projects/_project_keywords.md`, which hold the 18 HealthVerity projects and their keywords.
   - `03 Inbox/Drive/*.md`: Drive docs, with frontmatter `url, owner, shared_by, shared_in, shared_on`.
-  - `01 Daily/YYYY-MM-DD.md`: open questions tagged `#q` that link `[[Person]]`, from any note: `grep -rn "#q" --include=*.md`.
+  - `01 Daily/YYYY-MM-DD.md`: open questions tagged `#q` that link `[[Person]]`, from any note: `grep -rn "#q" '--include=*.md'`.
 - **Calendar:** `mcp__claude_ai_Google_Calendar__list_events` (primary calendar, America/Los_Angeles). Fall back to `~/Library/Application Support/obsidian-sync/state/calendar_YYYY-MM-DD.tsv` for today.
 - **TickTick:** `~/Library/CloudStorage/GoogleDrive-hkim@healthverity.com/My Drive/Apps/ticktick-sync/state.json` (`open[]` items have `name, notes, project, tags, due_date`). The tag `waiting` with a title like `Person: what they owe` means they owe HD.
 - **People lookup (optional):** `mcp__claude_ai_HealthVerity_Curator__find_people` gives role, team and manager when the People note is blank.

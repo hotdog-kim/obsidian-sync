@@ -11,7 +11,7 @@ description: Everything HD knows about a colleague or contact, pulled from his O
   - Frontmatter: `email, role, team, manager, location, relationship, slack_url, aliases`.
   - Sections: `## About`, `## Working with them`, `## Open threads`.
 - **Meetings:** `02 Meetings/{Zoom,Granola}/*.md`, using `linked_people`, `attendees`, and the body text.
-- **Other mentions:** `grep -rl "<Name>\|<first name>" --include=*.md` across the vault (daily notes, `03 Inbox/Drive` `shared_by`, project notes).
+- **Other mentions:** `grep -rl "<Name>\|<first name>" '--include=*.md'` across the vault (daily notes, `03 Inbox/Drive` `shared_by`, project notes).
 - **TickTick:** `~/Library/CloudStorage/GoogleDrive-hkim@healthverity.com/My Drive/Apps/ticktick-sync/state.json`.
 - **Directory:** `mcp__claude_ai_HealthVerity_Curator__find_people` (internal staff only).
 - **Calendar:** `mcp__claude_ai_Google_Calendar__list_events` for the next meeting with them (next 14 days).
