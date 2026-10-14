@@ -85,3 +85,6 @@ if [ "$should_sync" = "1" ]; then
         log "WARN: reMarkable sync returned non-zero (see remarkable.log for detail)"
     fi
 fi
+
+# Always exit 0: obsidian-sync.app turns a non-zero exit into a modal error dialog.
+exit 0
