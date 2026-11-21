@@ -34,6 +34,8 @@ cp "$SOURCE_DIR/sync_remarkable.sh" "$RUNTIME_DIR/"
 cp "$SOURCE_DIR/run_obsidian_sync.sh" "$RUNTIME_DIR/"
 cp "$SOURCE_DIR/ingest_zoom.sh" "$RUNTIME_DIR/"
 cp "$SOURCE_DIR/zoom_ingest_prompt.md" "$RUNTIME_DIR/"
+cp "$SOURCE_DIR/ingest_granola.sh" "$RUNTIME_DIR/"
+cp "$SOURCE_DIR/granola_ingest_prompt.md" "$RUNTIME_DIR/"
 cp "$SOURCE_DIR/fetch_calendar.sh" "$RUNTIME_DIR/"
 chmod +x "$RUNTIME_DIR"/*.sh "$RUNTIME_DIR"/*.py "$RUNTIME_DIR"/*.js
 echo "  - Copied scripts to $RUNTIME_DIR"
