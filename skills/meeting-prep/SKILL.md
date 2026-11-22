@@ -64,4 +64,4 @@ Produce a short, scannable brief HD can read in two minutes before walking in. R
 
 - Append the brief(s) under `## Meeting prep` in today's daily note `01 Daily/YYYY-MM-DD.md`, creating the heading at the end if missing.
 - Write the file directly, never tmp+rename, because the vault is in `~/Documents`.
-- Never touch meeting notes; the Zoom ingest owns them.
+- Never touch meeting notes; the Granola ingest owns them.
