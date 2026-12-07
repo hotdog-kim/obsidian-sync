@@ -1,5 +1,5 @@
 ---
-description: Force an immediate refresh of HD's Obsidian vault (~/Documents/HD's Vault/). A local launchd helper (every 4h) pulls Granola meeting notes, Google Calendar into the daily note, people/project links and the weekly review, and drains Drive-doc stubs; a cloud routine "Obsidian Ingestion" (every 3h) finds Drive docs shared in Slack/meetings and writes those stubs to Drive. Invoke when HD wants to bypass the wait — e.g., right after a Zoom meeting or a doc shared in Slack. Args: none/"both" (cloud + local), "local", "cloud", "zoom", "status".
+description: Force an immediate refresh of HD's Obsidian vault (~/Documents/HD's Vault/). A local launchd helper (every 4h) pulls Granola meeting notes, Google Calendar into the daily note, people/project links and the weekly review, and drains Drive-doc stubs; a cloud routine "Obsidian Ingestion" (every 3h) finds Drive docs shared in Slack/meetings and writes those stubs to Drive. Invoke when HD wants to bypass the wait — e.g., right after a meeting or a doc shared in Slack. Args: none/"both" (cloud + local), "local", "cloud", "granola", "status".
 ---
 
 # /obsidian-sync
